@@ -1,0 +1,352 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'hym9561@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && data.language in ['bn', 'en']
+        && data.themeMode in ['light', 'dark', 'system']
+        && data.quizPoints is int && data.quizPoints >= 0 && data.quizPoints <= 1000000
+        && data.quizPlayed is int && data.quizPlayed >= 0 && data.quizPlayed <= 100000
+        && data.azanAlertsEnabled is bool
+        && data.role == 'user'
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFavoriteItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.itemType in ['surah', 'audio', 'video', 'dua', 'hadith', 'kids']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 1000))
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPlaylist(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.itemIds is list && data.itemIds.size() <= 100
+        && (data.itemIds.size() == 0 || data.itemIds[0] is string)
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.itemType in ['surah', 'audio', 'video', 'kids', 'waz']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && isValidTimestamp(data.watchedAt);
+    }
+
+    function isValidWatchLaterItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 1000))
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidQuizScore(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.score is int && data.score >= 0 && data.score <= 500
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMediaItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.subtitle is string && data.subtitle.size() <= 300
+        && (!('arabicTitle' in data) || (data.arabicTitle is string && data.arabicTitle.size() <= 200))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.mediaType in ['quran', 'gojol', 'nasheed', 'hamd', 'naat', 'waz', 'kids', 'video', 'short']
+        && data.artistOrSpeaker is string && data.artistOrSpeaker.size() >= 1 && data.artistOrSpeaker.size() <= 150
+        && data.mediaUrl is string && data.mediaUrl.size() >= 1 && data.mediaUrl.size() <= 1000
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1000))
+        && (!('durationText' in data) || (data.durationText is string && data.durationText.size() <= 40))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && data.featured is bool
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDuaItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 100
+        && data.arabicText is string && data.arabicText.size() >= 1 && data.arabicText.size() <= 2000
+        && data.pronunciationBn is string && data.pronunciationBn.size() >= 1 && data.pronunciationBn.size() <= 2000
+        && data.meaningBn is string && data.meaningBn.size() >= 1 && data.meaningBn.size() <= 2000
+        && data.reference is string && data.reference.size() <= 200
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHadithItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.bookName is string && data.bookName.size() >= 1 && data.bookName.size() <= 120
+        && data.narrator is string && data.narrator.size() <= 200
+        && (!('arabicText' in data) || (data.arabicText is string && data.arabicText.size() <= 2000))
+        && data.translationBn is string && data.translationBn.size() >= 1 && data.translationBn.size() <= 4000
+        && data.reference is string && data.reference.size() <= 200
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 100
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 100
+        && data.sectionType in ['quran', 'gojol', 'waz', 'kids', 'video', 'dua', 'hadith']
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBook(data) {
+      return data.bookTitleBn is string && data.bookTitleBn.size() >= 1 && data.bookTitleBn.size() <= 200
+        && data.authorBn is string && data.authorBn.size() >= 1 && data.authorBn.size() <= 150
+        && data.chapterTitleBn is string && data.chapterTitleBn.size() >= 1 && data.chapterTitleBn.size() <= 200
+        && data.contentBn is string && data.contentBn.size() >= 1 && data.contentBn.size() <= 8000
+        && data.categoryBn is string && data.categoryBn.size() >= 1 && data.categoryBn.size() <= 100
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ADMIN ALLOWLIST ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // --- USERS & PRIVATE SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['userId', 'displayName', 'email', 'language', 'themeMode', 'quizPoints', 'quizPlayed', 'azanAlertsEnabled', 'role', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'language', 'themeMode', 'quizPoints', 'quizPlayed', 'azanAlertsEnabled', 'role', 'createdAt', 'updatedAt']);
+      allow update: if isValidUserProfile(incoming())
+        && isValidId(userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == existing().role
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'language', 'themeMode', 'quizPoints', 'quizPlayed', 'azanAlertsEnabled', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'language', 'themeMode', 'quizPoints', 'quizPlayed', 'azanAlertsEnabled', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /favorites/{favId} {
+        allow get: if isValidId(userId) && isValidId(favId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId)
+          && isValidId(favId)
+          && isValidFavoriteItem(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'mediaUrl', 'createdAt']);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(favId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /playlists/{playlistId} {
+        allow get: if isValidId(userId) && isValidId(playlistId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId)
+          && isValidId(playlistId)
+          && isValidPlaylist(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().keys().hasAll(['userId', 'name', 'itemIds', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'name', 'itemIds', 'createdAt', 'updatedAt']);
+        allow update: if isValidPlaylist(incoming())
+          && isValidId(playlistId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && (isOwner(userId) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'itemIds', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(playlistId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId)
+          && isValidId(historyId)
+          && isValidHistoryEntry(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().keys().hasAll(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'watchedAt'])
+          && incoming().keys().hasOnly(['userId', 'itemId', 'itemType', 'title', 'subtitle', 'watchedAt']);
+        allow update: if isValidHistoryEntry(incoming())
+          && isValidId(historyId)
+          && incoming().userId == existing().userId
+          && isOwner(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'watchedAt']);
+        allow delete: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /watchLater/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidWatchLaterItem(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().keys().hasAll(['userId', 'itemId', 'title', 'subtitle', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'itemId', 'title', 'subtitle', 'mediaUrl', 'createdAt']);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /quizScores/{scoreId} {
+        allow get: if isValidId(userId) && isValidId(scoreId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId)
+          && isValidId(scoreId)
+          && isValidQuizScore(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().keys().hasAll(['userId', 'category', 'score', 'totalQuestions', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'category', 'score', 'totalQuestions', 'createdAt']);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(scoreId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- SHARED CATALOG COLLECTIONS (ADMIN WRITE, AUTHENTICATED READ PUBLISHED) ---
+    match /mediaItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidMediaItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().keys().hasAll(['title', 'subtitle', 'category', 'mediaType', 'artistOrSpeaker', 'mediaUrl', 'featured', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'subtitle', 'arabicTitle', 'category', 'mediaType', 'artistOrSpeaker', 'mediaUrl', 'thumbnailUrl', 'durationText', 'description', 'featured', 'published', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidMediaItem(incoming())
+        && isValidId(itemId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'arabicTitle', 'category', 'mediaType', 'artistOrSpeaker', 'mediaUrl', 'thumbnailUrl', 'durationText', 'description', 'featured', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /duas/{duaId} {
+      allow get: if isSignedIn() && isValidId(duaId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(duaId)
+        && isValidDuaItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().keys().hasAll(['title', 'category', 'arabicText', 'pronunciationBn', 'meaningBn', 'reference', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'category', 'arabicText', 'pronunciationBn', 'meaningBn', 'reference', 'published', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidDuaItem(incoming())
+        && isValidId(duaId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'arabicText', 'pronunciationBn', 'meaningBn', 'reference', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(duaId);
+    }
+
+    match /hadiths/{hadithId} {
+      allow get: if isSignedIn() && isValidId(hadithId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(hadithId)
+        && isValidHadithItem(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().keys().hasAll(['title', 'bookName', 'narrator', 'translationBn', 'reference', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['title', 'bookName', 'narrator', 'arabicText', 'translationBn', 'reference', 'published', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidHadithItem(incoming())
+        && isValidId(hadithId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'bookName', 'narrator', 'arabicText', 'translationBn', 'reference', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(hadithId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().keys().hasAll(['nameBn', 'nameEn', 'sectionType', 'sortOrder', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['nameBn', 'nameEn', 'sectionType', 'sortOrder', 'published', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidCategory(incoming())
+        && isValidId(categoryId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nameBn', 'nameEn', 'sectionType', 'sortOrder', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /books/{bookId} {
+      allow get: if isSignedIn() && isValidId(bookId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().keys().hasAll(['bookTitleBn', 'authorBn', 'chapterTitleBn', 'contentBn', 'categoryBn', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['bookTitleBn', 'authorBn', 'chapterTitleBn', 'contentBn', 'categoryBn', 'published', 'createdBy', 'createdAt', 'updatedAt']);
+      allow update: if isValidBook(incoming())
+        && isValidId(bookId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bookTitleBn', 'authorBn', 'chapterTitleBn', 'contentBn', 'categoryBn', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+  }
+}

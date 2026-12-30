@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, preferences, and quiz statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in profile." },
+        "email": { "type": "string", "description": "Verified email address (private to owner/admin)." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "language": { "type": "string", "enum": ["bn", "en"], "description": "Preferred app language." },
+        "themeMode": { "type": "string", "enum": ["light", "dark", "system"], "description": "Preferred theme mode." },
+        "quizPoints": { "type": "integer", "description": "Total accumulated quiz points." },
+        "quizPlayed": { "type": "integer", "description": "Total number of quiz sessions completed." },
+        "azanAlertsEnabled": { "type": "boolean", "description": "Whether Azan prayer alerts are enabled." },
+        "role": { "type": "string", "enum": ["user"], "description": "Client-assigned role (locked to user)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "email", "language", "themeMode", "quizPoints", "quizPlayed", "azanAlertsEnabled", "role", "createdAt", "updatedAt"]
+    },
+    "FavoriteItem": {
+      "title": "FavoriteItem",
+      "description": "User-saved favorite media, Surah, Dua, or Hadith.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["surah", "audio", "video", "dua", "hadith", "kids"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "itemType", "title", "subtitle", "createdAt"]
+    },
+    "UserPlaylist": {
+      "title": "UserPlaylist",
+      "description": "User-created audio playlist for Quran, Gojol, and Nasheed.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "itemIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "itemIds", "createdAt", "updatedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Listening or watching history entry for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["surah", "audio", "video", "kids", "waz"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "watchedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "itemType", "title", "subtitle", "watchedAt"]
+    },
+    "WatchLaterItem": {
+      "title": "WatchLaterItem",
+      "description": "Video queued to watch later.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "title", "subtitle", "createdAt"]
+    },
+    "QuizScore": {
+      "title": "QuizScore",
+      "description": "Completed Islamic quiz attempt record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "score", "totalQuestions", "createdAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Admin-managed multimedia catalog entry (Quran audio, Gojol, Nasheed, Waz, Video, Kids Cartoon).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "arabicTitle": { "type": "string" },
+        "category": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["quran", "gojol", "nasheed", "hamd", "naat", "waz", "kids", "video", "short"] },
+        "artistOrSpeaker": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "durationText": { "type": "string" },
+        "description": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "category", "mediaType", "artistOrSpeaker", "mediaUrl", "featured", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DuaItem": {
+      "title": "DuaItem",
+      "description": "Admin-managed Dua and daily Amal entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "pronunciationBn": { "type": "string" },
+        "meaningBn": { "type": "string" },
+        "reference": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "arabicText", "pronunciationBn", "meaningBn", "reference", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "HadithItem": {
+      "title": "HadithItem",
+      "description": "Admin-managed Hadith or Islamic book excerpt.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "bookName": { "type": "string" },
+        "narrator": { "type": "string" },
+        "arabicText": { "type": "string" },
+        "translationBn": { "type": "string" },
+        "reference": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "bookName", "narrator", "translationBn", "reference", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ContentCategory": {
+      "title": "ContentCategory",
+      "description": "Admin-managed category metadata.",
+      "type": "object",
+      "properties": {
+        "nameBn": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "sectionType": { "type": "string", "enum": ["quran", "gojol", "waz", "kids", "video", "dua", "hadith"] },
+        "sortOrder": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nameBn", "nameEn", "sectionType", "sortOrder", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "BookItem": {
+      "title": "BookItem",
+      "description": "Admin-managed Islamic book chapter for reading in-app.",
+      "type": "object",
+      "properties": {
+        "bookTitleBn": { "type": "string" },
+        "authorBn": { "type": "string" },
+        "chapterTitleBn": { "type": "string" },
+        "contentBn": { "type": "string" },
+        "categoryBn": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookTitleBn", "authorBn", "chapterTitleBn", "contentBn", "categoryBn", "published", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Admin allowlist marker documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and settings document (owner or admin only)."
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/FavoriteItem" },
+      "description": "Per-user favorites subcollection."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/UserPlaylist" },
+      "description": "Per-user audio playlists subcollection."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Per-user watch and listen history subcollection."
+    },
+    "/users/{userId}/watchLater/{itemId}": {
+      "schema": { "$ref": "#/entities/WatchLaterItem" },
+      "description": "Per-user watch later queue subcollection."
+    },
+    "/users/{userId}/quizScores/{scoreId}": {
+      "schema": { "$ref": "#/entities/QuizScore" },
+      "description": "Per-user Islamic quiz attempt history."
+    },
+    "/mediaItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "Shared multimedia catalog managed by admins."
+    },
+    "/duas/{duaId}": {
+      "schema": { "$ref": "#/entities/DuaItem" },
+      "description": "Shared Dua & Amal catalog managed by admins."
+    },
+    "/hadiths/{hadithId}": {
+      "schema": { "$ref": "#/entities/HadithItem" },
+      "description": "Shared Hadith & Books catalog managed by admins."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ContentCategory" },
+      "description": "Shared content category definitions managed by admins."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookItem" },
+      "description": "Shared Islamic book chapters managed by admins."
+    }
+  }
+}
