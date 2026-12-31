@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -74,6 +77,16 @@ import com.example.ui.theme.IslamicGreenDark
 import com.example.util.formatDurationMs
 import kotlinx.coroutines.delay
 
+fun extractYouTubeId(url: String): String? {
+    val patterns = listOf(
+        Regex("""(?:youtube\.com/(?:watch\?v=|embed/|shorts/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})""")
+    )
+    for (p in patterns) {
+        p.find(url)?.let { return it.groupValues[1] }
+    }
+    return null
+}
+
 @Composable
 fun FullScreenVideoPlayerOverlay(
     track: PlayableTrack,
@@ -85,6 +98,7 @@ fun FullScreenVideoPlayerOverlay(
 ) {
     BackHandler { onClose() }
     val context = LocalContext.current
+    val youtubeId = remember(track.mediaUrl) { extractYouTubeId(track.mediaUrl) }
     val isVideoStream = remember(track.mediaUrl) {
         val u = track.mediaUrl.lowercase()
         u.endsWith(".mp4") || u.endsWith(".m3u8") || u.endsWith(".webm") || u.contains(".mp4?")
@@ -92,9 +106,11 @@ fun FullScreenVideoPlayerOverlay(
 
     val exoPlayer = remember(track.mediaUrl) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(track.mediaUrl))
-            prepare()
-            playWhenReady = true
+            if (youtubeId == null) {
+                setMediaItem(MediaItem.fromUri(track.mediaUrl))
+                prepare()
+                playWhenReady = true
+            }
         }
     }
 
@@ -178,7 +194,21 @@ fun FullScreenVideoPlayerOverlay(
                 .background(IslamicGreenDark),
             contentAlignment = Alignment.Center
         ) {
-            if (isVideoStream) {
+            if (youtubeId != null) {
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            loadUrl("https://www.youtube.com/embed/$youtubeId?autoplay=1&rel=0&playsinline=1")
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (isVideoStream) {
                 AndroidView(
                     factory = { ctx ->
                         PlayerView(ctx).apply {
@@ -243,7 +273,7 @@ fun FullScreenVideoPlayerOverlay(
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            if (!isVideoStream) {
+            if (!isVideoStream && youtubeId == null) {
                 val dur = durationMs.coerceAtLeast(1L)
                 Slider(
                     value = positionMs.coerceIn(0L, dur).toFloat(),
