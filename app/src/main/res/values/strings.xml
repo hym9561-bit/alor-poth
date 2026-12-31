@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">আলোর পথ</string>
+    <string name="default_web_client_id">placeholder</string>
 </resources>
