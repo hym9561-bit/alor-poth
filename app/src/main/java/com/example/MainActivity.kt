@@ -243,7 +243,7 @@ private fun AlorPothAuthenticatedApp(
     }
 
     val playTrackWithHistory: (com.example.model.PlayableTrack, List<com.example.model.PlayableTrack>) -> Unit = { track, queue ->
-        audioManager.playTrack(track, queue)
+        if (track.mediaType in listOf("video", "short")) audioManager.openVideoPlayer(track) else audioManager.playTrack(track, queue)
         viewModel.recordHistory(track)
     }
 
