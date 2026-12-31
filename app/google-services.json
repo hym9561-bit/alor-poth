@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "555354006919",
+    "project_id": "alor-poth-4fe2f",
+    "storage_bucket": "alor-poth-4fe2f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:555354006919:android:2bb9c5f21b83fbc6f2df22",
+        "android_client_info": {
+          "package_name": "com.aistudio.alorpoth.kxrqzm"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "555354006919-3ir39qiqbt9k2it6fm02s75b18cb5rrp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuCjbPLmJG2WLAFo6bY2a-H2mCDOnjlMM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "555354006919-3ir39qiqbt9k2it6fm02s75b18cb5rrp.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
